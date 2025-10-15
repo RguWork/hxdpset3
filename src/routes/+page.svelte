@@ -1,15 +1,27 @@
 <script>
   import { onMount } from 'svelte';
-  
+
   let input = '';
   let messages = [];
   let debugOpen = false;
   let replierInput = null; // { frameSet, contextCount, agent, reasons }
   let isLoading = false;
   let errorMsg = '';
-  
 
-  onMount(() => {});
+  const ORC_KEYS = ['router','aggregator','joysad'];
+  let orchestrator = 'router';
+
+  // (optional) load/save selection
+  onMount(() => {
+    try {
+      const saved = localStorage.getItem('orchestrator');
+      if (saved && ORC_KEYS.includes(saved)) orchestrator = saved;
+    } catch {}
+  });
+  function setOrchestrator(key) {
+    orchestrator = ORC_KEYS.includes(key) ? key : 'router';
+    try { localStorage.setItem('orchestrator', orchestrator); } catch {}
+  }
 
   async function send() {
     const content = input.trim();
@@ -18,11 +30,13 @@
     input = '';
     isLoading = true;
     errorMsg = '';
+
     const res = await fetch('/api/chat', {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ history: messages })
+      body: JSON.stringify({ history: messages, orchestrator })
     });
+
     const data = await res.json();
     if (!res.ok || data?.error) {
       errorMsg = data?.error || 'Request failed';
@@ -36,6 +50,7 @@
     isLoading = false;
   }
 </script>
+
 
 <style>
   :global(:root) {
@@ -128,8 +143,30 @@
   <h1>A3: Multi-agent Interaction </h1>
   <div class="subtle">Conversational demo</div>
   <div class="toolbar" style="margin: 0.5rem 0 0.75rem 0;">
-    <button class="secondary" on:click={() => (debugOpen = !debugOpen)}>{debugOpen ? 'Hide' : 'Show'} Debug</button>
+  <div style="display:inline-flex; gap: 0.5rem; align-items:center;">
+    <span class="subtle" style="font-size:0.9rem;">Mode:</span>
+    <div style="display:inline-flex; border:1px solid var(--border); border-radius:9999px; overflow:hidden;">
+      {#each ORC_KEYS as key}
+        <button
+          class="secondary"
+          on:click={() => setOrchestrator(key)}
+          aria-pressed={orchestrator === key}
+          disabled={isLoading}
+          style="
+            border: none;
+            padding: 6px 12px;
+            background: {orchestrator === key ? 'var(--primary)' : 'var(--card)'};
+            color: {orchestrator === key ? 'white' : 'var(--text)'};
+          "
+        >
+          {key}
+        </button>
+      {/each}
+    </div>
   </div>
+
+  <button class="secondary" on:click={() => (debugOpen = !debugOpen)}>{debugOpen ? 'Hide' : 'Show'} Debug</button>
+</div>
 
   {#if errorMsg}
     <div class="error" role="alert">
